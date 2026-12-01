@@ -5,7 +5,7 @@ import { File, Paths } from 'expo-file-system'
 import * as Haptics from 'expo-haptics'
 import * as Notifications from 'expo-notifications'
 import * as Sharing from 'expo-sharing'
-import { Vibration } from 'react-native'
+import { AppState, Vibration } from 'react-native'
 
 type ReminderState = {
   reminder?: { on?: boolean; time?: string }
@@ -14,7 +14,11 @@ type ReminderState = {
 }
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  handleNotification: async n => {
+    // Avisos do descanso com o app aberto: o próprio app já bipa e mostra o cronômetro.
+    const rest = n.request.content.data?.kind === 'opengym-rest' && AppState.currentState === 'active'
+    return { shouldShowBanner: !rest, shouldShowList: !rest, shouldPlaySound: !rest, shouldSetBadge: false }
+  },
 })
 
 const REMINDER_KIND = 'opengym-workout-day'

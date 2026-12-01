@@ -3,10 +3,12 @@
 //
 // Uma única Modal mostra a folha do topo da pilha: abrir outra folha troca o conteúdo sem
 // fechar a janela, que é como os fluxos do openGym encadeiam (escolher exercício → configurar).
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useUI } from '../store/useUI'
+import { useStore } from '../store/useStore'
+import { playTick } from '../core/rest-sound'
 import { Icon } from './icons'
 import { C, PAD, R, alpha } from './theme'
 import { useAccent } from './kit'
@@ -79,6 +81,16 @@ export function TimerBar() {
     return () => clearInterval(id)
   }, [on])
   const left = on ? (on.endsAt - now) / 1000 : 0
+  // Bipe nos 3 últimos segundos (o som do zero toca em restDone/workDone).
+  const secLeft = Math.ceil(left)
+  const lastBeep = useRef<number | null>(null)
+  const soundOn = useStore(s => s.S.sound !== false)
+  useEffect(() => {
+    if (!on || secLeft < 1 || secLeft > 3 || lastBeep.current === secLeft) return
+    lastBeep.current = secLeft
+    if (soundOn) playTick()
+  }, [on, secLeft, soundOn])
+  useEffect(() => { lastBeep.current = null }, [on?.endsAt])
   useEffect(() => {
     if (!on || left > 0) return
     if (work) workDone(); else restDone()

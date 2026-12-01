@@ -3,11 +3,13 @@
 import { useKeepAwake } from 'expo-keep-awake'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { todayISO } from './src/core/format'
 import { effectiveRoutine } from './src/core/history'
 import { setFeedback } from './src/core/native'
+import { watchLiveCleanup } from './src/live/rest-live'
+import { useUI } from './src/store/useUI'
 import { useNav, type Tab } from './src/nav'
 import { Home } from './src/screens/Home'
 import { Library } from './src/screens/Library'
@@ -45,6 +47,16 @@ function Shell() {
   const route = useNav(s => s.stacks[s.tab][s.stacks[s.tab].length - 1])
 
   useEffect(() => { boot() }, [boot])
+  useEffect(() => {
+    if (!ready) return
+    // Tira da tela bloqueada o card de um descanso que já acabou.
+    watchLiveCleanup(() => !!useUI.getState().timer)
+    // Tocar no card da Live Activity abre o treino.
+    const open = (url?: string | null) => { if (url?.includes('workout')) useNav.getState().go('workout') }
+    Linking.getInitialURL().then(open).catch(() => {})
+    const sub = Linking.addEventListener('url', e => open(e.url))
+    return () => sub.remove()
+  }, [ready])
   useEffect(() => { setFeedback(sound) }, [sound])
 
   if (!ready) {

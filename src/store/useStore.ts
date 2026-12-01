@@ -31,6 +31,8 @@ export type State = {
   exWeights: Record<string, { w: number; d: string }>; workouts: Workout[]; active: Active | null
   customEx: any[]; gifSize: string; reminder: { on: boolean; time: string; tz: string | null }
   effort: 'none' | 'rir' | 'rpe' | null; coach: any; showRir?: boolean; _ts?: number
+  /** contagem do descanso na tela bloqueada (Live Activity) */
+  liveActivity?: boolean
 }
 
 export const DEF: State = {

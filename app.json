@@ -26,7 +26,25 @@
     "plugins": [
       "expo-sharing",
       "@react-native-community/datetimepicker",
-      "expo-video"
-    ]
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/rest-warn.wav",
+            "./assets/sounds/rest-end.wav"
+          ]
+        }
+      ],
+      "expo-audio",
+      [
+        "expo-widgets",
+        {
+          "frequentUpdates": false
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "scheme": "openfit"
   }
 }

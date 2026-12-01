@@ -3,11 +3,15 @@
 //
 // O openGym web pede ao servidor um push "descanso acabou" (POST /api/push/rest-timer) para o
 // caso de a aba ser suspensa. Aqui o equivalente é uma notificação local agendada no aparelho.
-import * as Notifications from 'expo-notifications'
 import type { ReactNode } from 'react'
+import { AppState } from 'react-native'
 import { create } from 'zustand'
 import { uid } from '../core/format'
 import { alarm, tap } from '../core/native'
+import { cancelRestAlerts, releaseRestAlerts, scheduleRestAlerts } from '../core/rest-alerts'
+import { playEnd, preloadRestSounds } from '../core/rest-sound'
+import { liveRestEnd, liveRestShift, liveRestStart, nextSetInfo } from '../live/rest-live'
+import { useStore } from './useStore'
 
 export type SheetRender = (close: () => void) => ReactNode
 type SheetOpts = { title?: string; locked?: boolean; list?: boolean }
@@ -34,25 +38,11 @@ type UI = {
 }
 
 let toastTm: ReturnType<typeof setTimeout> | null = null
-let restNotif: string | null = null
 let workCb: ((elapsed: number) => void) | null = null
 
-const cancelRestNotif = () => {
-  if (restNotif) Notifications.cancelScheduledNotificationAsync(restNotif).catch(() => {})
-  restNotif = null
-}
-const scheduleRestNotif = async (sec: number) => {
-  cancelRestNotif()
-  if (sec < 5) return
-  try {
-    const perm = await Notifications.getPermissionsAsync()
-    if (!perm.granted) return
-    restNotif = await Notifications.scheduleNotificationAsync({
-      content: { title: 'Descanso acabou', body: 'Próxima série!', data: { kind: 'opengym-rest' } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.round(sec) },
-    })
-  } catch { /* sem notificação: o cronômetro na tela continua valendo */ }
-}
+const S = () => useStore.getState().S
+const soundOn = () => S().sound !== false
+const nextText = () => { const n = nextSetInfo(S()); return `${n.title} · ${n.next}` }
 
 export const useUI = create<UI>((set, get) => ({
   sheets: [],
@@ -76,8 +66,11 @@ export const useUI = create<UI>((set, get) => ({
 
   startRest(sec) {
     if (!(sec > 0)) return
-    set({ timer: { total: sec, endsAt: Date.now() + sec * 1000 } })
-    scheduleRestNotif(sec)
+    const endsAt = Date.now() + sec * 1000
+    set({ timer: { total: sec, endsAt } })
+    preloadRestSounds()
+    scheduleRestAlerts(endsAt, nextText(), soundOn())
+    liveRestStart(S(), sec, endsAt)
   },
   addRest(sec) {
     const tm = get().timer
@@ -85,13 +78,21 @@ export const useUI = create<UI>((set, get) => ({
     const left = (tm.endsAt - Date.now()) / 1000 + sec
     // tirar mais do que resta é o mesmo que "estou pronto": pula
     if (left <= 0) { get().stopRest(); return }
-    set({ timer: { total: Math.max(1, tm.total + sec), endsAt: tm.endsAt + sec * 1000 } })
-    scheduleRestNotif(left)
+    const next = { total: Math.max(1, tm.total + sec), endsAt: tm.endsAt + sec * 1000 }
+    set({ timer: next })
+    scheduleRestAlerts(next.endsAt, nextText(), soundOn())
+    liveRestShift(next.total, next.endsAt)
   },
-  stopRest() { cancelRestNotif(); set({ timer: null }) },
+  stopRest() { cancelRestAlerts(); liveRestEnd(); set({ timer: null }) },
   restDone() {
-    alarm()
-    cancelRestNotif()
+    // Com o celular bloqueado o JS ainda pode rodar alguns segundos (o iOS mantém o app vivo por
+    // causa do áudio). Se cancelasse aqui, a notificação "acabou" sumiria antes de aparecer.
+    if (AppState.currentState === 'active') {
+      alarm()
+      if (soundOn()) playEnd()
+      cancelRestAlerts()
+    } else releaseRestAlerts()
+    liveRestEnd()
     set({ timer: null })
     get().toast('Descanso acabou: próxima série!')
   },
@@ -118,6 +119,7 @@ export const useUI = create<UI>((set, get) => ({
     if (!wk) return
     const cb = workCb
     alarm()
+    if (soundOn()) playEnd()
     get().stopWork()
     cb?.(wk.total)
   },

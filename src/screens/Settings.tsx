@@ -69,8 +69,11 @@ export function Settings() {
         <SRow icon="white-balance-sunny" tint={C.yellow} title="Manter a tela ligada">
           <Switch value={S.keepAwake !== false} onChange={v => update(s => { s.keepAwake = v })} />
         </SRow>
-        <SRow icon="vibrate" tint={C.pink} title="Vibração e sons">
+        <SRow icon="vibrate" tint={C.pink} title="Vibração e sons" subtitle="Bipe nos 3 últimos segundos do descanso e som ao terminar">
           <Switch value={!!S.sound} onChange={v => update(s => { s.sound = v })} />
+        </SRow>
+        <SRow icon="cellphone-lock" tint={C.indigo} title="Descanso na tela bloqueada" subtitle="Contagem na tela bloqueada e na Dynamic Island (app instalado, iOS 16.2+)">
+          <Switch value={S.liveActivity !== false} onChange={v => update(s => { s.liveActivity = v })} />
         </SRow>
         <SRow icon="target" tint={C.purple} title="Esforço por série" onPress={effortHelpSheet}>
           <Segmented style={{ width: 150, marginBottom: 0 }} options={[{ value: 'none', label: 'Off' }, { value: 'rir', label: 'RIR' }, { value: 'rpe', label: 'RPE' }]}
